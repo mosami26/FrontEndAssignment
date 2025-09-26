@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Form Designer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        h2 {
+            font-size: 1.2em;
+            margin-top: 25px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+        }
+
+        .form-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .form-controls button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+
+        .form-controls button:hover {
+            background-color: #45a049;
+        }
+        
+        .form-controls button.save-btn {
+            background-color: #007bff;
+        }
+
+        .form-controls button.save-btn:hover {
+            background-color: #0056b3;
+        }
+
+        .form-element {
+            position: relative;
+            background: #e9e9e9;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            cursor: grab;
+            border: 1px solid #ccc;
+        }
+
+        .form-element.dragging {
+            opacity: 0.5;
+            border: 2px dashed #000;
+        }
+
+        .element-controls {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            display: flex;
+            gap: 5px;
+        }
+
+        .element-controls button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .edit-controls {
+            margin-top: 10px;
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #eee;
+        }
+
+        .edit-controls input, .edit-controls textarea {
+            width: 95%;
+            padding: 5px;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+
+        .select-options {
+            margin-top: 10px;
+        }
+
+        .select-options .option-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .select-options button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 3px 6px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .select-options .delete-option {
+            background: #dc3545;
+        }
+
+        /* Styling for rendered form elements */
+        .form-element label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-element input[type="text"],
+        .form-element input[type="email"],
+        .form-element input[type="password"],
+        .form-element input[type="checkbox"],
+        .form-element select,
+        .form-element textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .form-element input[type="checkbox"] {
+            width: auto;
+        }
+        .form-element .checkbox-group label {
+            display: inline;
+            font-weight: normal;
+            margin-right: 15px;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Visual Form Designer</h1>
+        <h2>Add Elements</h2>
+        <div class="form-controls">
+            <button onclick="addElement('input')">Add Input</button>
+            <button onclick="addElement('select')">Add Select</button>
+            <button onclick="addElement('textarea')">Add Textarea</button>
+            <button onclick="addElement('checkbox')">Add Checkbox</button>
+            <button class="save-btn" onclick="saveForm()">Save Form JSON</button>
+        </div>
+        <h2>Form Preview</h2>
+        <form id="dynamic-form"></form>
+    </div>
+
+    <script>
+        const form = document.getElementById('dynamic-form');
+
+        // Sample JSON data provided in your image
+        const sampleJsonData = [
+            {
+                "id": "c0a4c9c5-871e-4c72-a878-251de465e6b4",
+                "type": "input",
+                "label": "Sample Input",
+                "placeholder": "Sample placeholder"
+            },
+            {
+                "id": "146e69c2-1630-4a27-9d0b-f09e463a66e4",
+                "type": "select",
+                "label": "Sample Select",
+                "options": ["Sample Option", "Sample Option", "Sample Option"]
+            },
+            {
+                "id": "45002ecf-85cf-4852-bc46-529f94a758f5",
+                "type": "textarea",
+                "label": "Sample Textarea",
+                "placeholder": "Sample Placeholder"
+            },
+            {
+                "id": "680cff8d-c7f9-40be-8767-e3d6ba420952",
+                "type": "checkbox",
+                "label": "Sample Checkbox"
+            }
+        ];
+
+        // --- Drag and drop logic ---
+        let draggedItem = null;
+
+        form.addEventListener('dragstart', (e) => {
+            if (e.target.classList.contains('form-element')) {
+                draggedItem = e.target;
+                setTimeout(() => draggedItem.classList.add('dragging'), 0);
+            }
+        });
+
+        form.addEventListener('dragend', () => {
+            if (draggedItem) {
+                draggedItem.classList.remove('dragging');
+                draggedItem = null;
+            }
+        });
+
+        form.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            const afterElement = getDragAfterElement(form, e.clientY);
+            const draggable = document.querySelector('.dragging');
+            if (afterElement == null) {
+                form.appendChild(draggable);
+            } else {
+                form.insertBefore(draggable, afterElement);
+            }
+        });
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.form-element:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // --- Form management functions ---
+
+        function renderFormFromJson(data) {
+            data.forEach(item => {
+                const element = createFormElement(item.type, item.label, item.placeholder, item.options);
+                form.appendChild(element);
+            });
+        }
+        
+        function createFormElement(type, labelText, placeholderText, optionsArray) {
+            const element = document.createElement('div');
+            element.classList.add('form-element');
+            element.setAttribute('draggable', true);
+            element.dataset.type = type;
+
+            const controls = `
+                <div class="element-controls">
+                    <button onclick="deleteElement(this)">Delete</button>
+                </div>
+            `;
+            element.innerHTML += controls;
+            
+            const label = document.createElement('label');
+            label.textContent = labelText || '';
+            element.appendChild(label);
+
+            const editControls = document.createElement('div');
+            editControls.classList.add('edit-controls');
+            
+            switch(type) {
+                case 'input':
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.placeholder = placeholderText || '';
+                    element.appendChild(input);
+                    editControls.innerHTML = `
+                        <input type="text" class="label-editor" placeholder="Edit Label" value="${labelText || ''}" oninput="updateLabel(this)">
+                        <input type="text" class="placeholder-editor" placeholder="Edit Placeholder" value="${placeholderText || ''}" oninput="updatePlaceholder(this)">
+                    `;
+                    break;
+                case 'select':
+                    const select = document.createElement('select');
+                    (optionsArray || []).forEach(optionText => {
+                        const option = document.createElement('option');
+                        option.textContent = optionText;
+                        select.appendChild(option);
+                    });
+                    element.appendChild(select);
+                    editControls.innerHTML = `
+                        <input type="text" class="label-editor" placeholder="Edit Label" value="${labelText || ''}" oninput="updateLabel(this)">
+                        <div class="select-options">
+                            <label>Options:</label>
+                            <div class="options-container">
+                                ${(optionsArray || []).map(opt => `
+                                    <div class="option-item">
+                                        <input type="text" value="${opt}" oninput="updateOption(this)">
+                                        <button class="delete-option" onclick="deleteOption(this)">-</button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <button onclick="addOption(this)">Add Option</button>
+                        </div>
+                    `;
+                    break;
+                case 'textarea':
+                    const textarea = document.createElement('textarea');
+                    textarea.placeholder = placeholderText || '';
+                    element.appendChild(textarea);
+                    editControls.innerHTML = `
+                        <input type="text" class="label-editor" placeholder="Edit Label" value="${labelText || ''}" oninput="updateLabel(this)">
+                        <input type="text" class="placeholder-editor" placeholder="Edit Placeholder" value="${placeholderText || ''}" oninput="updatePlaceholder(this)">
+                    `;
+                    break;
+                case 'checkbox':
+                    const checkboxDiv = document.createElement('div');
+                    checkboxDiv.classList.add('checkbox-group');
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    const checkboxLabel = document.createElement('label');
+                    checkboxLabel.textContent = labelText || '';
+                    checkboxDiv.appendChild(checkbox);
+                    checkboxDiv.appendChild(checkboxLabel);
+                    element.querySelector('label').remove(); // Remove the original label
+                    element.appendChild(checkboxDiv);
+                    editControls.innerHTML = `
+                        <input type="text" class="label-editor" placeholder="Edit Label" value="${labelText || ''}" oninput="updateLabel(this)">
+                    `;
+                    break;
+            }
+
+            element.appendChild(editControls);
+            return element;
+        }
+
+        function deleteElement(button) {
+            button.closest('.form-element').remove();
+        }
+
+        function updateLabel(input) {
+            const element = input.closest('.form-element');
+            const type = element.dataset.type;
+            if (type === 'checkbox') {
+                 element.querySelector('.checkbox-group label').textContent = input.value;
+            } else {
+                 element.querySelector('label').textContent = input.value;
+            }
+        }
+
+        function updatePlaceholder(input) {
+            const element = input.closest('.form-element');
+            element.querySelector('input[type="text"], textarea').placeholder = input.value;
+        }
+        
+        function addElement(type) {
+            const newLabel = 'New ' + type.charAt(0).toUpperCase() + type.slice(1);
+            const newPlaceholder = (type === 'input' || type === 'textarea') ? 'Enter text here' : undefined;
+            const newOptions = (type === 'select') ? ['Option 1'] : undefined;
+            const newElement = createFormElement(type, newLabel, newPlaceholder, newOptions);
+            form.appendChild(newElement);
+        }
+
+        function addOption(button) {
+            const optionsContainer = button.previousElementSibling;
+            const newOptionItem = document.createElement('div');
+            newOptionItem.classList.add('option-item');
+            newOptionItem.innerHTML = `
+                <input type="text" value="New Option" oninput="updateOption(this)">
+                <button class="delete-option" onclick="deleteOption(this)">-</button>
+            `;
+            optionsContainer.appendChild(newOptionItem);
+            const select = button.closest('.form-element').querySelector('select');
+            const newOption = document.createElement('option');
+            newOption.textContent = "New Option";
+            select.appendChild(newOption);
+        }
+
+        function deleteOption(button) {
+            const optionItem = button.closest('.option-item');
+            const select = button.closest('.form-element').querySelector('select');
+            const optionIndex = Array.from(optionItem.parentNode.children).indexOf(optionItem);
+            if (select && select.options[optionIndex]) {
+                select.remove(optionIndex);
+            }
+            optionItem.remove();
+        }
+
+        function updateOption(input) {
+            const optionItem = input.closest('.option-item');
+            const optionIndex = Array.from(optionItem.parentNode.children).indexOf(optionItem);
+            const select = optionItem.closest('.form-element').querySelector('select');
+            if (select && select.options[optionIndex]) {
+                select.options[optionIndex].textContent = input.value;
+            }
+        }
+        
+        function saveForm() {
+            const formData = [];
+            document.querySelectorAll('.form-element').forEach(element => {
+                const type = element.dataset.type;
+                const data = { 
+                    type: type,
+                    label: element.querySelector('label, .checkbox-group label').textContent.trim()
+                };
+
+                if (type === 'input' || type === 'textarea') {
+                    data.placeholder = element.querySelector('input[type="text"], textarea').placeholder;
+                } else if (type === 'select') {
+                    data.options = Array.from(element.querySelectorAll('option')).map(opt => opt.textContent);
+                }
+                
+                // Add a unique ID to each element for a proper JSON structure
+                data.id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    const r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                    return v.toString(16);
+                });
+                
+                formData.push(data);
+            });
+            console.log(JSON.stringify(formData, null, 2));
+            alert('Form data has been logged to the console!');
+        }
+
+        // Initialize the form with the sample JSON data
+        renderFormFromJson(sampleJsonData);
+    </script>
+</body>
+</html>
